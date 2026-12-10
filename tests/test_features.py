@@ -114,3 +114,38 @@ def test_leakage_check_catches_a_label_listed_as_a_feature(train, monkeypatch):
     monkeypatch.setattr(features, "FEATURES", [*features.FEATURES, LABEL])
     with pytest.raises(LeakageError, match="label"):
         features.check_no_leakage(features.split_validation(train))
+
+
+def test_copies_of_a_flow_stay_on_one_side(train):
+    copies = train.iloc[:50].copy()
+    copies[ID] = range(10_001, 10_051)  # same flows, new ids, like the real file's repeats
+    near = train.iloc[50:80].copy()
+    near[ID] = range(20_001, 20_031)
+    near[list(TTL)] = 99  # identical except TTL: still a copy for the no-TTL model
+    df = pd.concat([train, copies, near], ignore_index=True)
+    s = features.split_validation(df)
+    features.check_no_leakage(s, with_ttl=True)
+    features.check_no_leakage(s, with_ttl=False)
+    assert 0.15 < len(s.valid) / len(df) < 0.25
+
+
+def test_leakage_check_catches_a_copied_flow(train):
+    s = features.split_validation(train)
+    copy = s.fit.head(1).assign(**{ID: 99_999}).set_axis([99_999])
+    with pytest.raises(LeakageError, match="1 validation flows have an exact copy"):
+        features.check_no_leakage(Splits(s.fit, pd.concat([s.valid, copy])))
+
+
+def test_a_copy_that_differs_only_in_ttl_is_caught_without_ttl(train):
+    s = features.split_validation(train)
+    copy = s.fit.head(1).assign(**{ID: 99_999, "sttl": 7}).set_axis([99_999])
+    valid = pd.concat([s.valid, copy])
+    features.check_no_leakage(Splits(s.fit, valid), with_ttl=True)  # different with TTL
+    with pytest.raises(LeakageError, match="exact copy"):
+        features.check_no_leakage(Splits(s.fit, valid), with_ttl=False)
+
+
+@pytest.mark.parametrize("fraction", [0.3, 0.0, 1.0])
+def test_fraction_must_be_one_over_k(train, fraction):
+    with pytest.raises(ValueError, match="1/k"):
+        features.split_validation(train, fraction=fraction)

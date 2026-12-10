@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary
+.PHONY: install lint format test data-pin data-check binary multiclass
 
 install:
 	uv sync
@@ -24,3 +24,7 @@ data-check:
 # Day 4: binary detection at 1% FPR on validation, with and without TTL
 binary:
 	uv run python -m nids.models
+
+# Day 5: attack category per flow on validation, with and without TTL
+multiclass:
+	uv run python -m nids.multiclass

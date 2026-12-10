@@ -71,3 +71,49 @@ def test_unseen_category_at_scoring_time_is_fine():
     valid.loc[valid.index[:5], "proto"] = "sctp"  # never in the fitting rows
     model = baselines()["logistic_regression"].fit(fit[columns()], fit[LABEL])
     assert len(attack_scores(model, valid[columns()])) == 60
+
+
+@pytest.mark.parametrize("name", ["random_forest", "lightgbm"])
+@pytest.mark.parametrize("with_ttl", [True, False])
+def test_tree_models_learn_the_planted_signal(name, with_ttl):
+    from nids.models import all_models
+
+    fit, valid = labelled(seed=0), labelled(seed=1)
+    model = all_models(with_ttl)[name].fit(fit[columns(with_ttl)], fit[LABEL])
+    scores = attack_scores(model, valid[columns(with_ttl)])
+    m = binary_metrics(valid[LABEL], scores, threshold_at_fpr(valid[LABEL], scores))
+    assert m["recall"] > 0.9
+
+
+def test_compare_reports_every_model_with_and_without_ttl():
+    from nids.features import split_validation
+    from nids.models import compare
+
+    rows = compare(split_validation(labelled(400)))
+    got = {(r["model"], r["with_ttl"]) for r in rows}
+    names = {"majority", "logistic_regression", "random_forest", "lightgbm"}
+    assert got == {(n, t) for n in names for t in (True, False)} | {("ttl_rule", True)}
+    for r in rows:
+        assert r["fpr"] <= 0.01 and r["recall_low"] <= r["recall"] <= r["recall_high"]
+
+
+def test_compare_refuses_leaky_splits():
+    from nids.features import LeakageError, Splits
+    from nids.models import compare
+
+    df = labelled(100)
+    with pytest.raises(LeakageError):
+        compare(Splits(df, df.iloc[:20]))
+
+
+def test_run_writes_strict_json(tmp_path):
+    import json
+
+    from nids.models import run
+
+    out = tmp_path / "reports" / "binary.json"
+    rows = run(labelled(400), out)
+    saved = json.loads(out.read_text(), parse_constant=lambda c: pytest.fail(f"non-JSON {c}"))
+    assert len(saved) == len(rows) == 9
+    majority = next(r for r in saved if r["model"] == "majority" and r["with_ttl"])
+    assert majority["tp"] == 0 and majority["precision"] is None  # NaN written as null

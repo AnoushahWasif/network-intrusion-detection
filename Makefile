@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure
 
 install:
 	uv sync
@@ -28,3 +28,7 @@ binary:
 # Day 5: attack category per flow on validation, with and without TTL
 multiclass:
 	uv run python -m nids.multiclass
+
+# Day 5 figure: row-normalised confusion matrix of the best multi-class model
+confusion-figure:
+	uv run python scripts/confusion_figure.py reports/multiclass_validation.json lightgbm_weighted ttl reports/figures/05_confusion.png

@@ -7,7 +7,7 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 4 of 9: binary detection). The official test file hasn't been scored yet; every number below is on validation.
+**Status:** in progress (day 5 of 9: attack categories). The official test file hasn't been scored yet; every number below is on validation.
 
 ## Results so far
 
@@ -31,6 +31,43 @@ What I take from it:
 - **Copies of a flow across fitting and validation rows** (64% of validation attacks had one with a plain random split) inflated tree recall by about 1 point. The split now keeps copies together and the leakage check refuses them.
 
 Caveats: the threshold is chosen on the same validation rows it's reported on, so these are slightly optimistic; models aren't tuned yet; the test file is scored once, at the end.
+
+**Attack category** (Normal + 9 attacks, `make multiclass`), same validation rows. Each flow gets its most likely category; there's no alert budget here.
+
+| Model | Macro-F1 with TTL | Without TTL | Accuracy (with TTL) |
+|---|---|---|---|
+| LightGBM, class-weighted | 0.630 | 0.607 | 0.789 |
+| Random forest (class-weighted) | 0.612 | 0.586 | 0.793 |
+| LightGBM, unweighted | 0.472 | 0.472 | 0.773 |
+| Logistic regression (class-weighted) | 0.425 | 0.421 | 0.679 |
+| Majority class (Normal) | 0.048 | 0.048 | 0.319 |
+
+Recall per category for the weighted LightGBM, with TTL (95% bootstrap interval), and the share of each attack predicted Normal, which raises no alert at all:
+
+| Category | Validation flows | Recall | Predicted Normal |
+|---|---|---|---|
+| Generic | 8,000 | 0.983 (0.980-0.986) | 0.000 |
+| Shellcode | 227 | 0.872 (0.828-0.912) | 0.000 |
+| Fuzzers | 3,637 | 0.842 (0.831-0.854) | 0.056 |
+| Reconnaissance | 2,098 | 0.780 (0.763-0.798) | 0.001 |
+| Worms | 26 | 0.731 (0.538-0.885) | 0.000 |
+| Exploits | 6,679 | 0.545 (0.533-0.557) | 0.006 |
+| Backdoor | 349 | 0.539 (0.487-0.590) | 0.006 |
+| DoS | 2,452 | 0.460 (0.440-0.480) | 0.002 |
+| Analysis | 400 | 0.273 (0.230-0.320) | 0.083 |
+| Normal | 11,200 | 0.877 (0.871-0.883) | n/a |
+
+![Confusion matrix, weighted LightGBM with TTL](reports/figures/05_confusion.png)
+
+What I take from it:
+
+- **Exploits, DoS, Backdoor and Analysis blur into each other.** 32% of DoS flows are called Backdoor, and 18% of Exploits are called DoS. They still raise an alert: only 1.2% of all attacks (283 of 23,868) are predicted Normal. So the model is better at "this is an attack" than at "this is which attack".
+- **Class weights matter more than the model.** Unweighted LightGBM calls 79% of DoS flows Exploits (DoS recall 0.06) and scores 0.472 macro-F1; with balanced weights it's 0.630, ahead of the random forest.
+- **Without a budget, 12% of normal flows land in an attack category**, mostly Fuzzers (1,217 of 11,200). Day 4's 1% budget is the setting for raising alerts; this model is for labelling them.
+- **TTL helps a little** (0.630 vs 0.607 for the weighted LightGBM), about as much as in day 4.
+- **Worms has 26 validation flows**, so its recall could be anywhere from about 0.54 to 0.89.
+
+Caveats: models aren't tuned and use the day 4 settings; the run takes about 2 hours on my laptop, not yet profiled (#27).
 
 ## Planned approach
 
@@ -66,6 +103,7 @@ uv sync
 make lint test
 make data-check   # after putting the two CSVs in data/raw/
 make binary       # day 4 comparison, about 3 minutes; writes reports/binary_validation.json
+make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multiclass_validation.json
 ```
 
 ## Architecture

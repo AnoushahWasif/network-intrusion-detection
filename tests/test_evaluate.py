@@ -1,9 +1,10 @@
+import math
 import re
 
 import numpy as np
 import pytest
 
-from nids.evaluate import binary_metrics, bootstrap_interval, threshold_at_fpr
+from nids.evaluate import binary_metrics, bootstrap_interval, class_metrics, threshold_at_fpr
 
 # 200 normal flows scored 0.00 .. 0.995, 4 attacks.
 NORMAL = np.arange(200) / 200
@@ -95,3 +96,79 @@ def test_bootstrap_interval_contains_the_estimate_and_is_repeatable():
 def test_bootstrap_without_attacks_is_nan():
     low, high = bootstrap_interval(np.zeros(5, int), np.arange(5.0), 1)
     assert np.isnan(low) and np.isnan(high)
+
+
+CLASSES = ["Normal", "Exploits", "DoS", "Worms"]
+
+
+def test_class_metrics_by_hand():
+    true = ["Normal"] * 4 + ["Exploits"] * 4 + ["DoS"] * 2
+    pred = ["Normal", "Normal", "Normal", "Exploits"] + ["Exploits", "Exploits", "DoS", "Normal"]
+    pred += ["DoS", "Exploits"]
+    m = class_metrics(true, pred, CLASSES, "Normal")
+    ex = m["per_class"]["Exploits"]
+    assert ex["support"] == 4 and ex["recall"] == 0.5
+    assert ex["precision"] == 0.5  # 2 of the 4 flows called Exploits are
+    assert ex["f1"] == pytest.approx(0.5)
+    assert ex["as_normal"] == 0.25  # one Exploits flow raised no alert
+    assert m["per_class"]["DoS"]["as_normal"] == 0
+    assert "as_normal" not in m["per_class"]["Normal"]
+    assert m["accuracy"] == pytest.approx(0.6)
+    assert m["confusion"][1] == [1, 2, 1, 0]  # Exploits row
+    assert np.sum(m["confusion"]) == len(true)
+
+
+def test_class_with_no_rows_is_nan_and_left_out_of_macro_f1():
+    true, pred = ["Normal", "DoS"], ["Normal", "DoS"]
+    m = class_metrics(true, pred, CLASSES, "Normal")
+    worms = m["per_class"]["Worms"]
+    assert worms["support"] == 0
+    assert all(math.isnan(worms[k]) for k in ("recall", "precision", "f1", "as_normal"))
+    assert math.isnan(worms["recall_low"])
+    assert m["macro_f1"] == 1.0
+
+
+def test_class_never_predicted_counts_as_zero_f1():
+    true, pred = ["Normal", "Normal", "Worms"], ["Normal", "Normal", "Normal"]
+    m = class_metrics(true, pred, CLASSES, "Normal")
+    worms = m["per_class"]["Worms"]
+    assert worms["recall"] == 0 and worms["f1"] == 0 and worms["as_normal"] == 1
+    assert math.isnan(worms["precision"])
+    assert m["macro_f1"] == pytest.approx((0.8 + 0) / 2)
+
+
+def test_class_interval_contains_recall_and_narrows_with_more_rows():
+    def width(n):
+        true = ["Worms"] * n + ["Normal"]
+        pred = ["Worms" if i % 3 else "Normal" for i in range(n)] + ["Normal"]
+        w = class_metrics(true, pred, CLASSES, "Normal")["per_class"]["Worms"]
+        assert w["recall_low"] <= w["recall"] <= w["recall_high"]
+        return w["recall_high"] - w["recall_low"]
+
+    assert width(30) > width(3000)
+
+
+def test_class_metrics_are_repeatable_with_a_seed():
+    true = ["Normal", "DoS", "DoS", "DoS", "Worms", "Worms"]
+    pred = ["Normal", "DoS", "Normal", "DoS", "Worms", "DoS"]
+    present = ["Normal", "DoS", "Worms"]  # NaN for an empty class would never compare equal
+    first = class_metrics(true, pred, present, "Normal", seed=3)
+    assert first == class_metrics(true, pred, present, "Normal", seed=3)
+
+
+@pytest.mark.parametrize(
+    "true, pred, classes, message",
+    [
+        (["Normal"], ["Normal", "DoS"], CLASSES, "line up"),
+        ([], [], CLASSES, "nothing to score"),
+        (["Normal"], ["Fuzzers"], CLASSES, "outside the known classes"),
+        (["normal"], ["Normal"], CLASSES, "outside the known classes"),
+        ([None], ["Normal"], CLASSES, "outside the known classes"),
+        (["Normal"], ["Normal"], ["Normal", "DoS", "DoS"], "distinct"),
+        (["DoS"], ["DoS"], ["DoS", "Worms"], "normal class"),
+        ([["Normal"]], [["Normal"]], CLASSES, "line up"),
+    ],
+)
+def test_class_metrics_refuses_bad_input(true, pred, classes, message):
+    with pytest.raises(ValueError, match=message):
+        class_metrics(true, pred, classes, "Normal")

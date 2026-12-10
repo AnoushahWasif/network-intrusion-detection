@@ -24,7 +24,9 @@ The point is to check what most intrusion-detection results skip:
 | Majority class | 0.000 | 0.000 | 0.681 |
 
 What I take from it:
-- **TTL alone ranks well but can't be used as a rule.** It has few distinct values, and so many normal flows share the top one that flagging it would break the 1% budget, so it catches nothing. PR-AUC hides that.
+![Source TTL values by class](reports/figures/01_sttl.png)
+
+- **TTL alone ranks well but can't be used as a rule.** It has few distinct values, and so many normal flows share the top one that flagging it would break the 1% budget, so it catches nothing: `sttl = 254` holds 103,513 attacks but also 20% of normal flows. PR-AUC hides that. More in [the EDA notebook](notebooks/01_eda.ipynb).
 - **The tree models barely need TTL** (0.893 vs 0.888). The worry that TTL gives the label away holds for logistic regression (0.800 vs 0.701), not for the trees.
 - **Copies of a flow across fitting and validation rows** (64% of validation attacks had one with a plain random split) inflated tree recall by about 1 point. The split now keeps copies together and the leakage check refuses them.
 
@@ -49,7 +51,7 @@ Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, pytest, ruff. CI: G
 
 [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset) (Moustafa and Slay, 2015 and 2016), free for academic research. Data and trained models are never committed or re-hosted.
 
-Getting the files (once, by hand, because the official link can't be scripted):
+Getting the files (once, by hand: the official link is a SharePoint folder share with no stable direct link to each file, so a download script would break whenever the share changes):
 
 1. From the dataset page, open the download link and go to the "Training and Testing Sets" folder.
 2. Save `UNSW_NB15_training-set.csv` (175,341 rows) and `UNSW_NB15_testing-set.csv` (82,332 rows) into `data/raw/`.

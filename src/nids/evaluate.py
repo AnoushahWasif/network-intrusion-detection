@@ -3,6 +3,9 @@
 The threshold is picked on validation so that at most 1% of normal flows raise an alert, then
 frozen. Recall at that threshold is the headline number. PR-AUC is reported alongside it because
 it doesn't depend on the threshold.
+
+Day 5 adds per-class scoring for the multi-class models: the common categories hide the rare ones
+in any single number.
 """
 
 import numpy as np
@@ -66,7 +69,74 @@ def bootstrap_interval(
     hits = scores[labels == 1] >= threshold
     if not len(hits):
         return float("nan"), float("nan")
-    rng = np.random.default_rng(seed)
+    return _resampled_recall(hits, rounds, np.random.default_rng(seed))
+
+
+def _resampled_recall(hits: np.ndarray, rounds: int, rng) -> tuple[float, float]:
     recalls = rng.choice(hits, size=(rounds, len(hits)), replace=True).mean(axis=1)
     low, high = np.percentile(recalls, [2.5, 97.5])
     return float(low), float(high)
+
+
+def class_metrics(true, predicted, classes, normal: str, rounds: int = 1000, seed: int = 0) -> dict:
+    """Recall, precision and F1 per class, macro-F1 and the confusion matrix (rows are true
+    classes, in the order of `classes`).
+
+    For each attack class, `as_normal` is the share of its flows predicted as `normal`: those raise
+    no alert at all, while a flow put in the wrong attack class still does. Recall gets a 95%
+    bootstrap interval, resampling that class's rows. Macro-F1 averages the classes that occur in
+    `true`; a class that occurs but is never predicted counts as F1 0.
+    """
+    true, predicted, classes = np.asarray(true), np.asarray(predicted), list(classes)
+    if true.shape != predicted.shape or true.ndim != 1:
+        raise ValueError(f"true {true.shape} and predicted {predicted.shape} don't line up")
+    if not len(true):
+        raise ValueError("nothing to score")
+    if len(set(classes)) != len(classes) or normal not in classes:
+        raise ValueError("classes must be distinct and include the normal class")
+    unknown = (set(true) | set(predicted)) - set(classes)
+    if unknown:
+        raise ValueError(f"labels outside the known classes: {sorted(map(str, unknown))}")
+
+    index = {c: i for i, c in enumerate(classes)}
+    confusion = np.zeros((len(classes), len(classes)), dtype=int)
+    np.add.at(confusion, ([index[c] for c in true], [index[c] for c in predicted]), 1)
+
+    rng = np.random.default_rng(seed)
+    per_class, f1s = {}, []
+    for c, i in index.items():
+        support, called, tp = int(confusion[i].sum()), int(confusion[:, i].sum()), confusion[i, i]
+        recall = tp / support if support else float("nan")
+        precision = tp / called if called else float("nan")
+        if not support:
+            f1 = float("nan")
+        elif tp:
+            f1 = 2 * precision * recall / (precision + recall)
+        else:
+            f1 = 0.0
+        low, high = (
+            _resampled_recall(predicted[true == c] == c, rounds, rng)
+            if support
+            else (float("nan"), float("nan"))
+        )
+        per_class[c] = {
+            "support": support,
+            "recall": float(recall),
+            "recall_low": low,
+            "recall_high": high,
+            "precision": float(precision),
+            "f1": float(f1),
+        }
+        if c != normal:
+            per_class[c]["as_normal"] = (
+                confusion[i, index[normal]] / support if support else float("nan")
+            )
+        if support:
+            f1s.append(f1)
+    return {
+        "per_class": per_class,
+        "macro_f1": float(np.mean(f1s)),
+        "accuracy": float(np.trace(confusion) / len(true)),
+        "classes": classes,
+        "confusion": confusion.tolist(),
+    }

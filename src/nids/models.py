@@ -74,9 +74,10 @@ def random_forest(with_ttl: bool = True) -> Pipeline:
     return Pipeline([("features", preprocessor(with_ttl)), ("model", forest)])
 
 
-def lightgbm(with_ttl: bool = True) -> Pipeline:
+def lightgbm(with_ttl: bool = True, class_weight: str | None = None) -> Pipeline:
     boosting = LGBMClassifier(
         n_estimators=400,
+        class_weight=class_weight,
         learning_rate=0.05,
         num_leaves=63,
         n_jobs=-1,

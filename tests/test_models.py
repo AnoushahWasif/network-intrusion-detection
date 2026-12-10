@@ -5,7 +5,7 @@ from conftest import flows
 from nids.data import LABEL, TTL
 from nids.evaluate import binary_metrics, threshold_at_fpr
 from nids.features import columns
-from nids.models import TtlRule, attack_scores, baselines
+from nids.models import TtlRule, attack_scores, baselines, lightgbm
 
 
 def labelled(n=600, seed=0):
@@ -117,3 +117,8 @@ def test_run_writes_strict_json(tmp_path):
     assert len(saved) == len(rows) == 9
     majority = next(r for r in saved if r["model"] == "majority" and r["with_ttl"])
     assert majority["tp"] == 0 and majority["precision"] is None  # NaN written as null
+
+
+def test_lightgbm_is_unweighted_unless_asked():
+    assert lightgbm()["model"].class_weight is None
+    assert lightgbm(class_weight="balanced")["model"].class_weight == "balanced"

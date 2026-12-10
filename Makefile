@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check
+.PHONY: install lint format test data-pin data-check binary
 
 install:
 	uv sync
@@ -20,3 +20,7 @@ data-pin:
 
 data-check:
 	uv run python -m nids.data check
+
+# Day 4: binary detection at 1% FPR on validation, with and without TTL
+binary:
+	uv run python -m nids.models

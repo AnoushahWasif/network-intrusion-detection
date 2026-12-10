@@ -7,7 +7,28 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 1 of 9: architecture agreed). Results will go here once there are any.
+**Status:** in progress (day 4 of 9: binary detection). The official test file hasn't been scored yet; every number below is on validation.
+
+## Results so far
+
+**The data** (`make data-check`): 175,341 training and 82,332 test flows, 9 attack categories from Generic (40,000 in train) down to Worms (130). 38.6% of training rows repeat another row, and 8,472 share their features with a row of a different category. 4,247 test rows also appear in train.
+
+**Binary detection** (attack vs normal), recall when at most 1% of normal flows raise an alert. The threshold is picked on validation (11,200 normal, 23,868 attack flows); 95% bootstrap interval in brackets.
+
+| Model | With TTL | Without TTL | PR-AUC (with / without) |
+|---|---|---|---|
+| LightGBM | 0.893 (0.889-0.897) | 0.888 (0.884-0.892) | 0.997 / 0.997 |
+| Random forest | 0.884 (0.880-0.888) | 0.883 (0.878-0.887) | 0.996 / 0.996 |
+| Logistic regression | 0.800 (0.795-0.805) | 0.701 (0.694-0.706) | 0.993 / 0.988 |
+| TTL alone (`sttl`, no learning) | 0.000 | n/a | 0.900 |
+| Majority class | 0.000 | 0.000 | 0.681 |
+
+What I take from it:
+- **TTL alone ranks well but can't be used as a rule.** It has few distinct values, and so many normal flows share the top one that flagging it would break the 1% budget, so it catches nothing. PR-AUC hides that.
+- **The tree models barely need TTL** (0.893 vs 0.888). The worry that TTL gives the label away holds for logistic regression (0.800 vs 0.701), not for the trees.
+- **Copies of a flow across fitting and validation rows** (64% of validation attacks had one with a plain random split) inflated tree recall by about 1 point. The split now keeps copies together and the leakage check refuses them.
+
+Caveats: the threshold is chosen on the same validation rows it's reported on, so these are slightly optimistic; models aren't tuned yet; the test file is scored once, at the end.
 
 ## Planned approach
 
@@ -22,7 +43,7 @@ The point is to check what most intrusion-detection results skip:
 
 ## Stack
 
-Python 3.12, uv, pandas, scikit-learn, matplotlib, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit and Gitleaks.
+Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit and Gitleaks.
 
 ## Data
 
@@ -41,6 +62,8 @@ The loader also refuses wrong columns, non-numeric or negative values, unknown a
 ```bash
 uv sync
 make lint test
+make data-check   # after putting the two CSVs in data/raw/
+make binary       # day 4 comparison, about 3 minutes; writes reports/binary_validation.json
 ```
 
 ## Architecture

@@ -1,7 +1,8 @@
 """Day 3: the one preprocessing pipeline every model uses, fitted on training rows only.
 
-- Validation is 20% of the official train file, stratified by attack category. The official test
-  file is scored once, at the end.
+- Validation is 20% of the official train file, stratified by attack category, with copies of a
+  flow kept on one side (day 4 found 64% of validation attacks had a copy in the fitting rows).
+  The official test file is scored once, at the end.
 - Byte and packet counts span many orders of magnitude, so numeric columns go through log1p, then
   scaling. (The loader has already refused negative values.) Trees don't care; logistic
   regression does.
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
@@ -36,15 +37,25 @@ class Splits:
     valid: pd.DataFrame
 
 
-def split_validation(train: pd.DataFrame, fraction=VALID_FRACTION, seed=0) -> Splits:
-    fit, valid = train_test_split(
-        train, test_size=fraction, stratify=train[CATEGORY], random_state=seed
-    )
-    return Splits(fit, valid)
-
-
 def columns(with_ttl: bool = True) -> list[str]:
     return [c for c in FEATURES if with_ttl or c not in TTL]
+
+
+def _row_keys(df: pd.DataFrame, cols: list[str]) -> np.ndarray:
+    return pd.util.hash_pandas_object(df[cols], index=False).to_numpy()
+
+
+def split_validation(train: pd.DataFrame, fraction=VALID_FRACTION, seed=0) -> Splits:
+    """About `fraction` of the rows, stratified by category. Over a third of the training file
+    repeats another row, so rows that are identical on the non-TTL features are kept together:
+    every copy of a flow is either fitted on or validated on, for the TTL and no-TTL models."""
+    folds = round(1 / fraction) if 0 < fraction <= 0.5 else 0
+    if folds < 2 or abs(folds * fraction - 1) > 1e-9:
+        raise ValueError(f"fraction must be 1/k for a whole k >= 2, got {fraction}")
+    splitter = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=seed)
+    groups = _row_keys(train, columns(with_ttl=False))
+    fit, valid = next(splitter.split(train, train[CATEGORY], groups))
+    return Splits(train.iloc[fit], train.iloc[valid])
 
 
 def preprocessor(with_ttl: bool = True) -> ColumnTransformer:
@@ -82,3 +93,7 @@ def check_no_leakage(splits: Splits, with_ttl: bool = True) -> None:
         raise LeakageError(f"{len(shared)} rows are in both the fitting and validation sets")
     if splits.fit[ID].duplicated().any() or splits.fit[ID].isin(splits.valid[ID]).any():
         raise LeakageError("an id appears twice across fitting and validation rows")
+    cols = columns(with_ttl)
+    copies = np.isin(_row_keys(splits.valid, cols), _row_keys(splits.fit, cols)).sum()
+    if copies:
+        raise LeakageError(f"{copies} validation flows have an exact copy among the fitting rows")

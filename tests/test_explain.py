@@ -1,11 +1,26 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 from conftest import flows
 
 from nids.data import CATEGORICAL, LABEL, TTL
-from nids.explain import MAX_VALUE_TEXT, contributions, explain, reasons, value_text
-from nids.features import columns
+from nids.explain import (
+    MAX_VALUE_TEXT,
+    alert_reasons,
+    contributions,
+    explain,
+    importance,
+    main,
+    reasons,
+    run,
+    summarise,
+    table,
+    top_reason_shares,
+    value_text,
+)
+from nids.features import LeakageError, Splits, columns, split_validation
 from nids.models import lightgbm, logistic_regression
 
 
@@ -128,3 +143,81 @@ def test_refuses_a_multiclass_model():
     model = lightgbm().fit(df[columns()], df["attack_cat"])
     with pytest.raises(ValueError, match="binary"):
         contributions(model, df[columns()])
+
+
+def test_importance_is_mean_absolute_value_largest_first():
+    contrib = pd.DataFrame({"a": [1.0, -1.0], "b": [-3.0, 1.0], "c": [0.0, 0.0]})
+    assert list(importance(contrib).items()) == [("b", 2.0), ("a", 1.0), ("c", 0.0)]
+
+
+def test_top_reason_shares_by_hand():
+    contrib = pd.DataFrame({"a": [3.0, 0.1, 2.0, 0.0], "b": [1.0, 0.5, 0.2, 0.3]})
+    assert top_reason_shares(contrib) == {"a": 0.5, "b": 0.5}
+    assert top_reason_shares(contrib, n=1) in ({"a": 0.5}, {"b": 0.5})
+    assert top_reason_shares(contrib.iloc[[]]) == {}
+
+
+@pytest.fixture(scope="module")
+def summarised():
+    return summarise(split_validation(labelled(800)))
+
+
+def test_summary_per_ttl_setting(summarised):
+    assert [r["with_ttl"] for r in summarised] == [True, False]
+    for r in summarised:
+        assert set(r["importance"]) == set(columns(r["with_ttl"]))
+        assert r["alerts"] > 0 and r["false_alarms"] <= r["alerts"]
+
+
+def test_no_ttl_column_appears_anywhere_without_ttl(summarised):
+    without = summarised[1]
+    named = set(without["importance"]) | set(without["top_reason_false_alarms"])
+    for shares in without["top_reason_by_category"].values():
+        named |= set(shares)
+    for alerts in without["example_alerts"].values():
+        named |= {r["feature"] for r in alerts}
+    assert not named & set(TTL)
+
+
+def test_planted_signal_is_the_top_reason_for_every_category(summarised):
+    for r in summarised:
+        assert list(r["importance"])[0] in {"sbytes", "proto"}
+        for c, shares in r["top_reason_by_category"].items():
+            assert set(shares) <= {"sbytes", "proto"}, c
+            assert sum(shares.values()) == pytest.approx(1)
+        for alerts in r["example_alerts"].values():
+            assert 1 <= len(alerts) <= 3
+
+
+def test_alert_reasons_by_hand():
+    contrib = pd.DataFrame(
+        {"sbytes": [2.0, 0.1, 1.5, 0.0, 0.2], "proto": [0.5, 0.9, 0.1, 0.0, 0.1]}
+    )
+    flows_ = pd.DataFrame({"sbytes": [9e4, 10, 7e4, 5, 20], "proto": ["udp"] * 5})
+    category = np.array(["DoS", "DoS", "DoS", "Worms", "Normal"])
+    flagged = np.array([True, True, False, False, True])
+    got = alert_reasons(contrib, flows_, category, flagged)
+    assert got["top_reason_by_category"] == {"DoS": {"sbytes": 0.5, "proto": 0.5}, "Worms": {}}
+    assert got["top_reason_false_alarms"] == {"sbytes": 1.0}
+    assert list(got["example_alerts"]) == ["DoS"]  # Worms had no alert, so no example
+    assert got["example_alerts"]["DoS"][0]["text"] == "sbytes = 9e+04 (+2.00)"
+
+
+def test_summary_refuses_leaky_splits():
+    df = labelled(100)
+    with pytest.raises(LeakageError):
+        summarise(Splits(df, df.iloc[:20]))
+
+
+def test_run_writes_strict_json_and_table_reads(tmp_path):
+    out = tmp_path / "reports" / "shap.json"
+    rows = run(labelled(400), out)
+    saved = json.loads(out.read_text(), parse_constant=lambda c: pytest.fail(f"non-JSON {c}"))
+    assert len(saved) == 2 and saved[0]["example_alerts"]
+    text = table(rows)
+    assert "mean |SHAP|, with TTL" in text and "false alarms" in text
+
+
+def test_main_refuses_arguments():
+    with pytest.raises(SystemExit, match="usage"):
+        main(["--fast"])

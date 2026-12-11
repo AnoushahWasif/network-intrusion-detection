@@ -7,7 +7,7 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 6 of 9: anomaly detection vs supervised). The official test file hasn't been scored yet; every number below is on validation.
+**Status:** in progress (day 7 of 9: why a flow was flagged). The official test file hasn't been scored yet; every number below is on validation.
 
 ## Results so far
 
@@ -101,6 +101,33 @@ What I take from it:
 
 Caveats: "never seen" here still means the same testbed, the same attack tool and the same TTL values, which is much easier than a new attack on a new network; day 9's cross-dataset test is the real version. Both detectors use default settings, untuned. PR-AUC flatters them: the autoencoder's 0.954 sits next to 0.424 recall at 1% FPR.
 
+**Why a flow was flagged** (`make explain`). SHAP values from LightGBM's built-in TreeSHAP, one-hot columns summed back to their field, for the day 4 LightGBM at the 1% FPR threshold (21,427 alerts with TTL, 112 of them false).
+
+![Mean SHAP with and without TTL](reports/figures/07_importance.png)
+
+The strongest reason behind each alert:
+
+| Alerts | With TTL | Without TTL |
+|---|---|---|
+| Every attack category | `sttl`, 98-100% of alerts | `dload` in 8 of 9 (65-97%) |
+| Generic | `sttl` 100% | `ct_dst_sport_ltm` 93% |
+| False alarms (normal flows flagged) | `sttl` 100% | `dload` 76%, `ackdat` 19% |
+
+The first DoS alert in validation, explained by each model:
+
+- with TTL: `sttl = 254 (+4.08)`, `sbytes = 200 (+0.78)`, `ct_srv_dst = 1 (+0.42)`
+- without TTL: `dload = 0 (+2.84)`, `sbytes = 200 (+0.56)`, `ct_dst_src_ltm = 1 (+0.50)`
+
+What I take from it:
+
+- **With TTL, every explanation says the same thing.** `sttl` has a mean |SHAP| of 5.7, almost six times the next column, and it's the top reason for nearly every alert and every false alarm. "sttl = 254" isn't a reason an analyst can act on; it's the testbed. Recall barely moves without it (0.893 vs 0.888, day 4), so the no-TTL model is the one worth explaining.
+- **Without TTL, the main reason is "nothing came back".** `dload = 0` (no data from the destination) is true for 65% of attack flows in train and 12% of normal ones. That's at least behaviour: scans, floods and failed exploits often get no answer. It's also why 76% of the false alarms are flagged for the same reason.
+- **Generic is recognised by `ct_dst_sport_ltm`**: many recent connections to the same destination and source port.
+
+Reason text is built from known column names and a capped copy of the flow value with control and bidi characters removed, because the values come from whoever sent the traffic and end up on the day 8 dashboard.
+
+Caveats: SHAP says what the model used, not what caused the attack; the top-reason shares are over alerts only, so missed attacks aren't explained here.
+
 ## Planned approach
 
 1. Load the official UNSW-NB15 train and test files, checked by hash; EDA of attack categories and imbalance
@@ -108,7 +135,7 @@ Caveats: "never seen" here still means the same testbed, the same attack tool an
 3. Binary detection at a fixed false-alarm rate: baselines, random forest, LightGBM, with and without the TTL features
 4. Multi-class attack classification with recall per class
 5. Anomaly detection trained on normal traffic only vs supervised models, including on attack categories the supervised model never saw
-6. SHAP reasons for each alert
+6. SHAP reasons for each alert (LightGBM's built-in TreeSHAP)
 7. A Streamlit dashboard that replays test flows as live alerts
 8. A cross-dataset test on the NetFlow versions of UNSW-NB15 and CSE-CIC-IDS2018
 
@@ -138,6 +165,7 @@ make binary       # day 4 comparison, about 3 minutes; writes reports/binary_val
 make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multiclass_validation.json
 make anomaly      # day 6 detectors vs supervised, about 5 minutes
 make unseen       # day 6 supervised refitted without each attack category, about 6 minutes
+make explain      # day 7 SHAP importance and top reasons, about 6 minutes
 ```
 
 ## Architecture

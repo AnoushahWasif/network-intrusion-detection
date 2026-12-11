@@ -140,3 +140,18 @@ def class_metrics(true, predicted, classes, normal: str, rounds: int = 1000, see
         "classes": classes,
         "confusion": confusion.tolist(),
     }
+
+
+def recall_by_category(categories, scores, threshold: float, normal: str) -> dict:
+    """Share of each attack category's flows at or above the threshold. Normal is left out: at a
+    threshold from threshold_at_fpr its share is the false-positive rate."""
+    categories, scores = np.asarray(categories), np.asarray(scores, dtype=float)
+    if categories.shape != scores.shape or categories.ndim != 1:
+        raise ValueError(f"categories {categories.shape} and scores {scores.shape} don't line up")
+    if not np.isfinite(scores).all():
+        raise ValueError("scores contain NaN or infinity")
+    flagged = scores >= threshold
+    return {
+        str(c): float(flagged[categories == c].mean())
+        for c in sorted(set(categories.tolist()) - {normal})
+    }

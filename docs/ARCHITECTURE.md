@@ -92,6 +92,7 @@ flowchart LR
 2. Download by hand once and check by hash in the script (the official link can't be scripted).
 3. Streamlit for the dashboard (fast, Python-only) rather than Next.js. ThreatLens already shows the Next.js side.
 4. TTL features: report with and without them, rather than silently dropping them.
+5. SHAP values from LightGBM's built-in TreeSHAP (`pred_contrib=True`) instead of the shap package (11 Dec 2026): same algorithm as TreeExplainer, exact for trees, one dependency fewer. One-hot columns are summed back to their source column so each reason names a real flow field.
 
 ## Limitations known before starting
 

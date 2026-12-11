@@ -5,8 +5,6 @@ likely class; no alert budget here, because the question is which attacks get co
 `as_normal` per category is the part that matters for an alert queue: those flows raise nothing.
 """
 
-import json
-import math
 import sys
 from pathlib import Path
 
@@ -16,6 +14,7 @@ from nids.data import CATEGORIES, CATEGORY, NORMAL, ROOT, load
 from nids.evaluate import class_metrics
 from nids.features import Splits, check_no_leakage, columns, split_validation
 from nids.models import baselines, lightgbm, random_forest
+from nids.report import write
 
 REPORT = ROOT / "reports" / "multiclass_validation.json"
 CLASSES = [NORMAL, *sorted(CATEGORIES - {NORMAL})]
@@ -64,18 +63,9 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _finite(value):
-    if isinstance(value, dict):
-        return {k: _finite(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_finite(v) for v in value]
-    return value if not isinstance(value, float) or math.isfinite(value) else None
-
-
 def run(train: pd.DataFrame, out: Path = REPORT) -> list[dict]:
     rows = compare(split_validation(train))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(_finite(rows), indent=2, allow_nan=False) + "\n")
+    write(rows, out)
     return rows
 
 

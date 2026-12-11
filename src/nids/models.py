@@ -5,8 +5,6 @@ evaluate.py treats them all the same. Features go through the day 3 preprocessor
 the pipeline on the fitting rows only.
 """
 
-import json
-import math
 import sys
 from pathlib import Path
 
@@ -22,6 +20,7 @@ from sklearn.pipeline import Pipeline
 from nids.data import LABEL, ROOT, load
 from nids.evaluate import binary_metrics, bootstrap_interval, threshold_at_fpr
 from nids.features import Splits, check_no_leakage, columns, preprocessor, split_validation
+from nids.report import write
 
 REPORT = ROOT / "reports" / "binary_validation.json"
 
@@ -126,10 +125,6 @@ def compare(splits: Splits, models_for=all_models, seed: int = 0) -> list[dict]:
     return rows
 
 
-def _finite_or_none(value):
-    return value if not isinstance(value, float) or math.isfinite(value) else None
-
-
 def table(rows: list[dict]) -> str:
     lines = [f"{'model':<20} {'ttl':<4} {'recall@1%':>9} {'95% interval':>15} {'pr_auc':>7}"]
     for r in rows:
@@ -143,9 +138,7 @@ def table(rows: list[dict]) -> str:
 
 def run(train: pd.DataFrame, out: Path = REPORT) -> list[dict]:
     rows = compare(split_validation(train))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    clean = [{k: _finite_or_none(v) for k, v in r.items()} for r in rows]
-    out.write_text(json.dumps(clean, indent=2, allow_nan=False) + "\n")
+    write(rows, out)
     return rows
 
 

@@ -1,0 +1,12 @@
+# Local only: the page shows flow records and runs a model, nothing meant for a network.
+[server]
+address = "127.0.0.1"
+headless = true
+enableXsrfProtection = true
+maxUploadSize = 1
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

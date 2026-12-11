@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly
 
 install:
 	uv sync
@@ -32,3 +32,7 @@ multiclass:
 # Day 5 figure: row-normalised confusion matrix of the best multi-class model
 confusion-figure:
 	uv run python scripts/confusion_figure.py reports/multiclass_validation.json lightgbm_weighted ttl reports/figures/05_confusion.png
+
+# Day 6: anomaly detectors fitted on normal flows only vs supervised LightGBM, at 1% FPR
+anomaly:
+	uv run python -m nids.anomaly

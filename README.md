@@ -7,7 +7,7 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 5 of 9: attack categories). The official test file hasn't been scored yet; every number below is on validation.
+**Status:** in progress (day 6 of 9: anomaly detection vs supervised). The official test file hasn't been scored yet; every number below is on validation.
 
 ## Results so far
 
@@ -69,13 +69,45 @@ What I take from it:
 
 Caveats: models aren't tuned and use the day 4 settings; the run takes about 2 hours on my laptop, not yet profiled (#27).
 
+**Anomaly detection vs supervised** (`make anomaly`, `make unseen`). An isolation forest and an autoencoder (scikit-learn MLP, reconstruction error as the score) are fitted on normal fitting flows only, never seeing an attack, and scored like day 4: recall at 1% FPR on validation.
+
+| Model | Recall with TTL | Without TTL | PR-AUC (with / without) |
+|---|---|---|---|
+| LightGBM, supervised (day 4) | 0.893 (0.889-0.897) | 0.888 (0.884-0.892) | 0.997 / 0.997 |
+| Autoencoder, normal flows only | 0.424 (0.418-0.430) | 0.058 (0.055-0.061) | 0.954 / 0.921 |
+| Isolation forest, normal flows only | 0.199 (0.194-0.204) | 0.251 (0.245-0.256) | 0.917 / 0.906 |
+
+The usual argument for anomaly detection is attacks nobody has labelled yet. To test it, LightGBM was refitted 9 times, each time without one attack category, and scored on that category's validation flows. Recall at 1% FPR, with TTL:
+
+| Category | Supervised, seen | Supervised, never seen | Autoencoder | Isolation forest |
+|---|---|---|---|---|
+| Worms (26 flows) | 1.000 | 1.000 | 0.115 | 0.038 |
+| Backdoor | 0.994 | 0.986 | 0.223 | 0.011 |
+| Generic | 0.999 | 0.984 | 0.933 | 0.573 |
+| DoS | 0.990 | 0.978 | 0.188 | 0.011 |
+| Exploits | 0.970 | 0.906 | 0.243 | 0.009 |
+| Shellcode | 0.877 | 0.802 | 0.035 | 0.000 |
+| Reconnaissance | 0.993 | 0.762 | 0.069 | 0.002 |
+| Analysis | 0.775 | 0.715 | 0.168 | 0.007 |
+| Fuzzers | 0.400 | 0.161 | 0.077 | 0.020 |
+
+What I take from it:
+
+- **On this dataset, a supervised model that never saw an attack category still beats both anomaly detectors on it**, in every category with TTL. UNSW-NB15's attacks come from one tool in one testbed and share a lot (day 5 showed Exploits, DoS, Backdoor and Analysis blurring together), so learning any of them teaches most of the others.
+- **The one exception is Generic without TTL.** The unseen supervised model drops to 0.314 there, while the isolation forest catches 0.737. With TTL the unseen model gets 0.984: its reach to new categories leans on the testbed's TTL values.
+- **The autoencoder mostly finds TTL.** Its recall falls from 0.424 to 0.058 without the TTL columns, and with them most of what it catches is Generic.
+- **The isolation forest can't rank values beyond anything normal.** Its splits are drawn inside the normal flows' range, so a flow far outside it is isolated no faster than the most extreme normal flow. It catches little except Generic.
+- **Fuzzers is the hard case for everything:** 0.400 even when seen, because Fuzzers flows look like normal traffic (day 5: 11% of normal flows are labelled Fuzzers).
+
+Caveats: "never seen" here still means the same testbed, the same attack tool and the same TTL values, which is much easier than a new attack on a new network; day 9's cross-dataset test is the real version. Both detectors use default settings, untuned. PR-AUC flatters them: the autoencoder's 0.954 sits next to 0.424 recall at 1% FPR.
+
 ## Planned approach
 
 1. Load the official UNSW-NB15 train and test files, checked by hash; EDA of attack categories and imbalance
 2. One preprocessing pipeline fitted on train only, with leakage checks
 3. Binary detection at a fixed false-alarm rate: baselines, random forest, LightGBM, with and without the TTL features
 4. Multi-class attack classification with recall per class
-5. Anomaly detection trained on normal traffic only vs supervised models
+5. Anomaly detection trained on normal traffic only vs supervised models, including on attack categories the supervised model never saw
 6. SHAP reasons for each alert
 7. A Streamlit dashboard that replays test flows as live alerts
 8. A cross-dataset test on the NetFlow versions of UNSW-NB15 and CSE-CIC-IDS2018
@@ -104,6 +136,8 @@ make lint test
 make data-check   # after putting the two CSVs in data/raw/
 make binary       # day 4 comparison, about 3 minutes; writes reports/binary_validation.json
 make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multiclass_validation.json
+make anomaly      # day 6 detectors vs supervised, about 5 minutes
+make unseen       # day 6 supervised refitted without each attack category, about 6 minutes
 ```
 
 ## Architecture

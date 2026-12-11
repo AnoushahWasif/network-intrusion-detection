@@ -1,0 +1,182 @@
+[
+  {
+    "category": "Analysis",
+    "with_ttl": true,
+    "dropped_fitting_rows": 1600,
+    "validation_rows": 400,
+    "recall_seen": 0.775,
+    "recall_unseen": 0.715,
+    "recall_unseen_low": 0.6725,
+    "recall_unseen_high": 0.7550625
+  },
+  {
+    "category": "Backdoor",
+    "with_ttl": true,
+    "dropped_fitting_rows": 1397,
+    "validation_rows": 349,
+    "recall_seen": 0.994269340974212,
+    "recall_unseen": 0.9856733524355301,
+    "recall_unseen_low": 0.9713467048710601,
+    "recall_unseen_high": 0.997134670487106
+  },
+  {
+    "category": "DoS",
+    "with_ttl": true,
+    "dropped_fitting_rows": 9812,
+    "validation_rows": 2452,
+    "recall_seen": 0.9898042414355628,
+    "recall_unseen": 0.9783849918433931,
+    "recall_unseen_low": 0.9730831973898858,
+    "recall_unseen_high": 0.984094616639478
+  },
+  {
+    "category": "Exploits",
+    "with_ttl": true,
+    "dropped_fitting_rows": 26714,
+    "validation_rows": 6679,
+    "recall_seen": 0.9696062284773169,
+    "recall_unseen": 0.9055247791585567,
+    "recall_unseen_low": 0.8980386285372062,
+    "recall_unseen_high": 0.9122623147177721
+  },
+  {
+    "category": "Fuzzers",
+    "with_ttl": true,
+    "dropped_fitting_rows": 14547,
+    "validation_rows": 3637,
+    "recall_seen": 0.40005499037668407,
+    "recall_unseen": 0.16084685180093483,
+    "recall_unseen_low": 0.14929887269727798,
+    "recall_unseen_high": 0.1729447346714325
+  },
+  {
+    "category": "Generic",
+    "with_ttl": true,
+    "dropped_fitting_rows": 32000,
+    "validation_rows": 8000,
+    "recall_seen": 0.999,
+    "recall_unseen": 0.98375,
+    "recall_unseen_low": 0.980621875,
+    "recall_unseen_high": 0.986375
+  },
+  {
+    "category": "Reconnaissance",
+    "with_ttl": true,
+    "dropped_fitting_rows": 8393,
+    "validation_rows": 2098,
+    "recall_seen": 0.9928503336510963,
+    "recall_unseen": 0.7616777883698761,
+    "recall_unseen_low": 0.7435653002859867,
+    "recall_unseen_high": 0.7802669208770258
+  },
+  {
+    "category": "Shellcode",
+    "with_ttl": true,
+    "dropped_fitting_rows": 906,
+    "validation_rows": 227,
+    "recall_seen": 0.8766519823788547,
+    "recall_unseen": 0.801762114537445,
+    "recall_unseen_low": 0.7444933920704846,
+    "recall_unseen_high": 0.8546255506607929
+  },
+  {
+    "category": "Worms",
+    "with_ttl": true,
+    "dropped_fitting_rows": 104,
+    "validation_rows": 26,
+    "recall_seen": 1.0,
+    "recall_unseen": 1.0,
+    "recall_unseen_low": 1.0,
+    "recall_unseen_high": 1.0
+  },
+  {
+    "category": "Analysis",
+    "with_ttl": false,
+    "dropped_fitting_rows": 1600,
+    "validation_rows": 400,
+    "recall_seen": 0.7875,
+    "recall_unseen": 0.72,
+    "recall_unseen_low": 0.6775,
+    "recall_unseen_high": 0.76
+  },
+  {
+    "category": "Backdoor",
+    "with_ttl": false,
+    "dropped_fitting_rows": 1397,
+    "validation_rows": 349,
+    "recall_seen": 0.9914040114613181,
+    "recall_unseen": 0.9828080229226361,
+    "recall_unseen_low": 0.9684813753581661,
+    "recall_unseen_high": 0.994269340974212
+  },
+  {
+    "category": "DoS",
+    "with_ttl": false,
+    "dropped_fitting_rows": 9812,
+    "validation_rows": 2452,
+    "recall_seen": 0.9857259380097879,
+    "recall_unseen": 0.9734910277324633,
+    "recall_unseen_low": 0.966955546492659,
+    "recall_unseen_high": 0.9800163132137031
+  },
+  {
+    "category": "Exploits",
+    "with_ttl": false,
+    "dropped_fitting_rows": 26714,
+    "validation_rows": 6679,
+    "recall_seen": 0.9675101063033388,
+    "recall_unseen": 0.879922144033538,
+    "recall_unseen_low": 0.8713879323251984,
+    "recall_unseen_high": 0.8874082946548885
+  },
+  {
+    "category": "Fuzzers",
+    "with_ttl": false,
+    "dropped_fitting_rows": 14547,
+    "validation_rows": 3637,
+    "recall_seen": 0.37475941710200716,
+    "recall_unseen": 0.1498487764641188,
+    "recall_unseen_low": 0.13857574924388233,
+    "recall_unseen_high": 0.16112867748144075
+  },
+  {
+    "category": "Generic",
+    "with_ttl": false,
+    "dropped_fitting_rows": 32000,
+    "validation_rows": 8000,
+    "recall_seen": 0.999,
+    "recall_unseen": 0.314,
+    "recall_unseen_low": 0.304121875,
+    "recall_unseen_high": 0.324
+  },
+  {
+    "category": "Reconnaissance",
+    "with_ttl": false,
+    "dropped_fitting_rows": 8393,
+    "validation_rows": 2098,
+    "recall_seen": 0.9914204003813155,
+    "recall_unseen": 0.6706387035271687,
+    "recall_unseen_low": 0.6506077216396569,
+    "recall_unseen_high": 0.6906696854146807
+  },
+  {
+    "category": "Shellcode",
+    "with_ttl": false,
+    "dropped_fitting_rows": 906,
+    "validation_rows": 227,
+    "recall_seen": 0.8458149779735683,
+    "recall_unseen": 0.8193832599118943,
+    "recall_unseen_low": 0.7709251101321586,
+    "recall_unseen_high": 0.8678414096916299
+  },
+  {
+    "category": "Worms",
+    "with_ttl": false,
+    "dropped_fitting_rows": 104,
+    "validation_rows": 26,
+    "recall_seen": 1.0,
+    "recall_unseen": 1.0,
+    "recall_unseen_low": 1.0,
+    "recall_unseen_high": 1.0
+  }
+]

@@ -4,7 +4,13 @@ import re
 import numpy as np
 import pytest
 
-from nids.evaluate import binary_metrics, bootstrap_interval, class_metrics, threshold_at_fpr
+from nids.evaluate import (
+    binary_metrics,
+    bootstrap_interval,
+    class_metrics,
+    recall_by_category,
+    threshold_at_fpr,
+)
 
 # 200 normal flows scored 0.00 .. 0.995, 4 attacks.
 NORMAL = np.arange(200) / 200
@@ -172,3 +178,28 @@ def test_class_metrics_are_repeatable_with_a_seed():
 def test_class_metrics_refuses_bad_input(true, pred, classes, message):
     with pytest.raises(ValueError, match=message):
         class_metrics(true, pred, classes, "Normal")
+
+
+def test_recall_by_category_by_hand():
+    cats = ["Normal", "Normal", "DoS", "DoS", "DoS", "DoS", "Worms"]
+    scores = [0.9, 0.1, 0.8, 0.5, 0.49, 0.0, 0.7]
+    got = recall_by_category(cats, scores, 0.5, "Normal")
+    assert got == {"DoS": 0.5, "Worms": 1.0}  # flagged when score >= threshold
+
+
+def test_recall_by_category_without_attacks_is_empty():
+    assert recall_by_category(["Normal"], [0.3], 0.5, "Normal") == {}
+
+
+@pytest.mark.parametrize(
+    "cats, scores, message",
+    [
+        (["DoS"], [0.1, 0.2], "line up"),
+        ([["DoS"]], [[0.1]], "line up"),
+        (["DoS"], [float("nan")], "NaN"),
+        (["DoS"], [float("inf")], "NaN"),
+    ],
+)
+def test_recall_by_category_refuses_bad_input(cats, scores, message):
+    with pytest.raises(ValueError, match=message):
+        recall_by_category(cats, scores, 0.5, "Normal")

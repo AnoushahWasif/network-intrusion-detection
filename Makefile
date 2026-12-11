@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen
 
 install:
 	uv sync
@@ -36,3 +36,7 @@ confusion-figure:
 # Day 6: anomaly detectors fitted on normal flows only vs supervised LightGBM, at 1% FPR
 anomaly:
 	uv run python -m nids.anomaly
+
+# Day 6: supervised LightGBM refitted without each attack category, recall on that category
+unseen:
+	uv run python -m nids.unseen

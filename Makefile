@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure
 
 install:
 	uv sync
@@ -40,3 +40,11 @@ anomaly:
 # Day 6: supervised LightGBM refitted without each attack category, recall on that category
 unseen:
 	uv run python -m nids.unseen
+
+# Day 7: SHAP importance and top reasons per category, LightGBM with and without TTL
+explain:
+	uv run python -m nids.explain
+
+# Day 7 figure: mean |SHAP| with vs without TTL
+importance-figure:
+	uv run python scripts/importance_figure.py reports/shap_validation.json reports/figures/07_importance.png

@@ -1,9 +1,10 @@
-"""Replay the validation flows through the detector and show alerts as they fire.
+"""Replay held-out flows through the detector and show alerts as they fire.
 
     uv run streamlit run app/dashboard.py
 
-Read-only and local: it reads the pinned training file, fits the model in memory, and listens on
-127.0.0.1 only (.streamlit/config.toml). All the logic is in nids.replay.
+Read-only and local: it reads the pinned data files, fits the model in memory, and listens on
+127.0.0.1 only (.streamlit/config.toml). All the logic is in nids.replay. The flows are either the
+validation rows or the official test file; the model and its threshold are the same for both.
 """
 
 import pandas as pd
@@ -15,6 +16,10 @@ FEED_ROWS = 200
 NARROW = ["id", "proto", "service", "state", "outcome"]
 SPEEDS = {"slow (2 s)": 2.0, "normal (1 s)": 1.0, "fast (0.25 s)": 0.25}
 MODELS = {"without TTL (recommended)": False, "with TTL": True}
+SOURCES = {
+    "validation": "UNSW-NB15 validation flows (never trained on)",
+    "official test file": "UNSW-NB15 official test file (scored once on day 9)",
+}
 
 st.set_page_config(page_title="NIDS replay", layout="wide")
 
@@ -22,6 +27,11 @@ st.set_page_config(page_title="NIDS replay", layout="wide")
 @st.cache_resource(show_spinner="Fitting LightGBM on the training file (about a minute)...")
 def detector(with_ttl: bool) -> tuple[replay.Detector, pd.DataFrame]:
     return replay.build(data.load("train"), with_ttl=with_ttl)
+
+
+@st.cache_resource(show_spinner="Loading the test file...")
+def test_flows() -> pd.DataFrame:
+    return replay.replay_order(data.load("test"))
 
 
 def reset() -> None:
@@ -51,6 +61,7 @@ if "position" not in st.session_state:
 with st.sidebar:
     st.header("Replay")
     model = st.radio("Model", list(MODELS), on_change=reset)
+    source = st.radio("Flows", list(SOURCES), on_change=reset)
     size = st.slider("Flows per tick", 10, 500, 100, step=10)
     speed = st.selectbox("Tick every", list(SPEEDS), index=1)
     play, pause = st.columns(2)
@@ -66,14 +77,16 @@ st.title("Network intrusion replay")
 
 try:
     det, flows = detector(MODELS[model])
+    if source == "official test file":
+        flows = test_flows()
 except data.DataError as exc:
-    st.error(f"Can't load the training file: {exc}")
+    st.error(f"Can't load the data: {exc}")
     st.stop()
 
 st.caption(
-    f"UNSW-NB15 validation flows (never trained on), in a fixed shuffled order. "
+    f"{SOURCES[source]}, in a fixed shuffled order. "
     f"LightGBM {'with' if det.with_ttl else 'without'} TTL, alert threshold "
-    f"{det.threshold:.3f} (1% false-positive rate on these flows)."
+    f"{det.threshold:.3f} (set at a 1% false-positive rate on the validation flows)."
 )
 
 if stepped:

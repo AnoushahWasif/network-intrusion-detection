@@ -15,7 +15,8 @@ CONFIG = ROOT / ".streamlit" / "config.toml"
 @pytest.fixture
 def train(monkeypatch):
     df = labelled()
-    monkeypatch.setattr(data, "load", lambda split: df)
+    files = {"train": df, "test": labelled(300, seed=9)}
+    monkeypatch.setattr(data, "load", lambda split: files[split])
     st.cache_resource.clear()
     yield df
     st.cache_resource.clear()
@@ -82,6 +83,40 @@ def test_switching_model_resets_and_refits_with_ttl(train):
     assert not at.exception
     assert set(tiles(at).values()) == {0}
     assert "with TTL" in at.caption[0].value and "without" not in at.caption[0].value
+
+
+def test_switching_to_the_test_file_resets_and_replays_it(train):
+    at = click(started(), "Step")
+    at.radio[1].set_value("official test file").run()
+    assert not at.exception
+    assert set(tiles(at).values()) == {0}
+    assert "official test file" in at.caption[0].value
+    at.slider[0].set_value(500).run()
+    at = click(at, "Step")
+    assert tiles(at)["Flows replayed"] == 300  # the whole synthetic test file, not validation
+
+
+def test_test_file_uses_the_validation_threshold(train):
+    at = started()
+    before = at.caption[0].value.split("threshold ")[1].split(" ")[0]
+    at.radio[1].set_value("official test file").run()
+    assert at.caption[0].value.split("threshold ")[1].split(" ")[0] == before
+
+
+def test_missing_test_file_shows_an_error(monkeypatch):
+    df = labelled()
+
+    def load(split):
+        if split == "test":
+            raise data.DataError("UNSW_NB15_testing-set.csv is missing")
+        return df
+
+    monkeypatch.setattr(data, "load", load)
+    st.cache_resource.clear()
+    at = started()
+    at.radio[1].set_value("official test file").run()
+    assert not at.exception
+    assert "testing-set.csv is missing" in at.error[0].value
 
 
 def test_play_and_pause_set_the_state(train):

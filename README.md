@@ -7,9 +7,35 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 8 of 9: replay dashboard). The official test file hasn't been scored yet; every number below is on validation.
+**Status:** done (9 of 9 days). The official test file was scored once, on day 9, with models and thresholds chosen on validation. The cross-dataset test wasn't done (#54).
 
-## Results so far
+## Results on the official test file
+
+`make final` scores the test file once and refuses to run again while `reports/test_results.json` exists. Models are fitted on the fitting rows and the threshold is picked at 1% FPR on validation; nothing is chosen on test. The test file has 82,332 flows (45,332 attacks, 37,000 normal); 4,247 of them repeat a training row, and every number barely moves without them.
+
+| Binary LightGBM | Validation recall | Test recall (95% interval) | Test FPR | Test PR-AUC |
+|---|---|---|---|---|
+| With TTL | 0.893 at 1.0% FPR | 0.919 (0.916-0.921) | **5.3%** | 0.989 |
+| Without TTL | 0.888 at 1.0% FPR | 0.911 (0.908-0.914) | **4.7%** | 0.988 |
+
+| Class-weighted LightGBM | Validation macro-F1 | Test macro-F1 | Normal flows given an attack label (test) |
+|---|---|---|---|
+| With TTL | 0.630 | 0.523 | 33% |
+| Without TTL | 0.607 | 0.514 | 33% |
+
+![dload on normal training flows, normal test flows and test false alarms](reports/figures/09_test_dload.png)
+
+What I take from it:
+
+- **The false-alarm budget didn't hold.** The threshold that gave 1% FPR on validation gives 4.7% on test without TTL: 1,726 alerts on 37,000 normal flows, 466 per 10,000 instead of 100. Recall went up (0.911) only because the threshold is effectively looser on this traffic. In an analyst queue, that's five times the expected noise.
+- **Normal test traffic is slower than normal training traffic.** The median `dload` (bytes per second coming back) is 7,679 on test against 336,121 in train, and the median duration 0.22 s against 0.04 s (`make test-false-alarms`). The no-TTL model learned "little comes back = attack" (day 7), and `dload` is the top reason for 86% of the test false alarms.
+- **The multi-class model calls 28% of normal test flows Fuzzers** (10,409 of 37,000), so a third of normal traffic gets some attack label. That's the same weak spot as validation (12%), and it's much worse here.
+- **Per attack category, test recall matches validation** (without TTL: Generic 0.997, DoS 0.978, Exploits 0.959, Analysis 0.919, Fuzzers 0.458). The model recognises the attacks fine. What changed is normal traffic.
+- **Recalibrating would cost recall.** For diagnosis only (it's tuned on test, so it isn't a result): the threshold that gives 1% FPR on test catches 0.860 of attacks, against 0.888 on validation.
+
+This is the official split of one dataset from one testbed. A different network would most likely move normal traffic further, which is what the cross-dataset test (#54) was meant to measure.
+
+## Validation results (days 4 to 8)
 
 **The data** (`make data-check`): 175,341 training and 82,332 test flows, 9 attack categories from Generic (40,000 in train) down to Worms (130). 38.6% of training rows repeat another row, and 8,472 share their features with a row of a different category. 4,247 test rows also appear in train.
 
@@ -99,7 +125,7 @@ What I take from it:
 - **The isolation forest can't rank values beyond anything normal.** Its splits are drawn inside the normal flows' range, so a flow far outside it is isolated no faster than the most extreme normal flow. It catches little except Generic.
 - **Fuzzers is the hard case for everything:** 0.400 even when seen, because Fuzzers flows look like normal traffic (day 5: 11% of normal flows are labelled Fuzzers).
 
-Caveats: "never seen" here still means the same testbed, the same attack tool and the same TTL values, which is much easier than a new attack on a new network; day 9's cross-dataset test is the real version. Both detectors use default settings, untuned. PR-AUC flatters them: the autoencoder's 0.954 sits next to 0.424 recall at 1% FPR.
+Caveats: "never seen" here still means the same testbed, the same attack tool and the same TTL values, which is much easier than a new attack on a new network; a cross-dataset test (#54) would be the real version. Both detectors use default settings, untuned. PR-AUC flatters them: the autoencoder's 0.954 sits next to 0.424 recall at 1% FPR.
 
 **Why a flow was flagged** (`make explain`). SHAP values from LightGBM's built-in TreeSHAP, one-hot columns summed back to their field, for the day 4 LightGBM at the 1% FPR threshold (21,427 alerts with TTL, 112 of them false).
 
@@ -132,9 +158,9 @@ Caveats: SHAP says what the model used, not what caused the attack; the top-reas
 
 ![Replay dashboard: tiles for flows replayed, alerts, false alarms and missed attacks, an alert feed with SHAP reasons, and recall per category](reports/figures/08_dashboard.png)
 
-`make dashboard` opens a local Streamlit page that replays the validation flows through the no-TTL LightGBM, a batch per tick, at the same 1%-FPR threshold as day 4. Each alert shows its score, the true category, whether it was right, and its top three SHAP reasons. The tiles count alerts, false alarms and missed attacks as the replay goes.
+`make dashboard` opens a local Streamlit page that replays the validation flows (or, since day 9, the official test file) through the no-TTL LightGBM, a batch per tick, at the same 1%-FPR threshold as day 4. Each alert shows its score, the true category, whether it was right, and its top three SHAP reasons. The tiles count alerts, false alarms and missed attacks as the replay goes.
 
-- It replays **validation** flows, not the official test file. The test file is scored once, on day 9; showing it here with labels would be scoring it early. The model never trained on these flows.
+- It started on **validation** flows only, because showing the test file with labels before day 9 would have been scoring it early. After the one scoring, the test file is a second choice with the same model and threshold. Expect about five times the false alarms there (see above).
 - Nothing is saved or loaded: the model is fitted when the page starts (about 45 seconds on this laptop), so there's no model file to swap.
 - The flows are shuffled once with a fixed seed. The training file opens with 47,911 normal flows in a row, so file order would show nothing for minutes.
 - The server binds to 127.0.0.1 with Streamlit's usage stats off. Flow text (proto, service, state, reason values) is cleaned the same way as day 7, and the page never renders raw HTML.
@@ -143,7 +169,7 @@ After the first 1,200 flows in the screenshot: 733 alerts, 6 false alarms, 102 m
 
 Limits: a 500-flow step takes about 1.3 s on the real data, mostly SHAP for the alerts, so at the fastest speed ticks run back to back rather than every 0.25 s. The third reason is often cut off in the feed (hover to read it). It's a replay of recorded flows, not live capture.
 
-## Planned approach
+## What was built
 
 1. Load the official UNSW-NB15 train and test files, checked by hash; EDA of attack categories and imbalance
 2. One preprocessing pipeline fitted on train only, with leakage checks
@@ -152,11 +178,22 @@ Limits: a 500-flow step takes about 1.3 s on the real data, mostly SHAP for the 
 5. Anomaly detection trained on normal traffic only vs supervised models, including on attack categories the supervised model never saw
 6. SHAP reasons for each alert (LightGBM's built-in TreeSHAP)
 7. A Streamlit dashboard that replays held-out flows as live alerts
-8. A cross-dataset test on the NetFlow versions of UNSW-NB15 and CSE-CIC-IDS2018
+8. One scoring of the official test file, with the false alarms explained
+9. Not done: a cross-dataset test on the NetFlow versions of UNSW-NB15 and CSE-CIC-IDS2018 (#54). The files sit behind a browser-only download of several GB
+
+## Limitations
+
+- **One lab dataset.** UNSW-NB15 was generated in one testbed, with attacks from one tool. Even its own official test file moved the false-alarm rate from 1% to about 5%. Don't expect these numbers on a real network, and don't use this as a production NIDS.
+- **No cross-dataset result** (#54), so how far the model travels is untested beyond the drift above.
+- **The TTL columns are testbed artifacts.** With them, nearly every explanation is "sttl = 254". The no-TTL model loses little recall and is the one to use.
+- **Easy-to-shape features.** The no-TTL model leans on `dload` (how much comes back). An attacker who makes the target answer, or normal traffic that gets little back, moves it. That's exactly the test-set false alarms.
+- **Fuzzers stay hard:** under half are caught at the budget, and the multi-class model confuses them with normal traffic in both directions.
+- **Untuned models**, default settings from day 4. The multi-class comparison takes about 2 hours (#27).
+- **Flow features only**, no payloads. The dashboard replays recorded flows; it doesn't capture traffic.
 
 ## Stack
 
-Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, Streamlit, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit and Gitleaks.
+Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, Streamlit, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit, Semgrep and Gitleaks, actions pinned to commit SHAs.
 
 ## Data
 
@@ -181,6 +218,8 @@ make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multic
 make anomaly      # day 6 detectors vs supervised, about 5 minutes
 make unseen       # day 6 supervised refitted without each attack category, about 6 minutes
 make explain      # day 7 SHAP importance and top reasons, about 6 minutes
+make final        # day 9 one scoring of the test file, about 7 minutes; refuses a second run
+make test-false-alarms  # day 9 where the test false alarms come from
 make dashboard    # day 8 replay page on http://127.0.0.1:8501
 ```
 

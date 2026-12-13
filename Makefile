@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure dashboard final
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure dashboard final test-false-alarms
 
 install:
 	uv sync
@@ -52,6 +52,10 @@ importance-figure:
 # Day 9: score the official test file, once (refuses if reports/test_results.json exists)
 final:
 	uv run python -m nids.final
+
+# Day 9: where the test false alarms come from (analysis only; same model and threshold as final)
+test-false-alarms:
+	uv run python scripts/test_false_alarms.py reports/test_false_alarms.json reports/figures/09_test_dload.png
 
 # Day 8: replay the validation flows as live alerts, on http://127.0.0.1:8501 (fits the model first, about a minute)
 dashboard:

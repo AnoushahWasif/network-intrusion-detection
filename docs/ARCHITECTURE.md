@@ -8,7 +8,7 @@ An offline ML project on one laptop. It answers three questions about network fl
 2. **Which kind of attack?** Multi-class, with recall per class. The rare classes are the interesting ones.
 3. **Does it still work on a different network?** A model trained on one testbed, scored on another with the same features. This is the "drift between datasets" in the plan, and the result most NIDS papers leave out.
 
-The output is a reproducible pipeline, notebooks, reports, SHAP explanations per alert, and a small dashboard that replays test flows as live alerts.
+The output is a reproducible pipeline, notebooks, reports, SHAP explanations per alert, and a small dashboard that replays held-out flows as live alerts.
 
 ## Dataset
 
@@ -52,10 +52,11 @@ Download: the official UNSW files sit on a SharePoint link that can't be pinned 
 |---|---|---|
 | Data | `src/nids/data.py` | Hash-checked load, schema checks (types, ranges, categories), duplicate report |
 | Features | `src/nids/features.py` | One preprocessing pipeline (log scale, categorical encoding with an "unseen" bucket), fit on train only |
-| Models | `src/nids/models.py` | Baselines, supervised and anomaly models; LightGBM saved in its text format, not pickled |
+| Models | `src/nids/models.py` | Baselines, supervised and anomaly models; nothing is saved, models are refitted from the pinned data |
 | Evaluate | `src/nids/evaluate.py` | Thresholds at a fixed FPR on validation, per-class recall, bootstrap intervals, cross-dataset |
 | Explain | `src/nids/explain.py` | SHAP summaries and per-alert top reasons |
-| Dashboard | `app/` (Streamlit) | Replays test flows at a set speed, shows alerts with reasons; read-only, local only |
+| Replay | `src/nids/replay.py` | Fits the detector, replays flows in batches, scores them with reasons, keeps running counts |
+| Dashboard | `app/dashboard.py` (Streamlit) | Shows the replay at a set speed, alerts with reasons; read-only, bound to 127.0.0.1 |
 | Notebooks | `notebooks/` | EDA, models, anomaly vs supervised, SHAP, cross-dataset |
 
 ## Data flow
@@ -80,10 +81,10 @@ flowchart LR
 | | Threat | Mitigation |
 |---|---|---|
 | Spoofing | A look-alike or edited dataset file | SHA-256 of each file recorded in the repo and checked before use |
-| Tampering | A saved model swapped | LightGBM text format; anything else loaded from hash-checked bytes |
+| Tampering | A saved model swapped | No model file: models are fitted in memory from hash-checked data (decision 6) |
 | Tampering (evasion) | An attacker shapes traffic to look benign (e.g. sets TTL to normal values) | The with/without-TTL results show how much detection depends on easy-to-fake features; the README says so |
 | Information disclosure | Flow records hold IP addresses (testbed ranges, but still addresses) | IPs and ports aren't model features; the dashboard shows them only from the local test file |
-| Denial of service | The dashboard handed a huge or malformed file | It only replays the processed test set, with size caps and schema checks |
+| Denial of service | The dashboard handed a huge or malformed file | It only replays the pinned training file's validation rows; no upload, batch size capped at 1,000 |
 | Elevation (misuse) | The model used as a real NIDS on a production network | The README says it's a research model trained on one testbed, with cross-dataset results that show why |
 
 ## Decisions (agreed 16 Nov 2026)
@@ -93,6 +94,7 @@ flowchart LR
 3. Streamlit for the dashboard (fast, Python-only) rather than Next.js. ThreatLens already shows the Next.js side.
 4. TTL features: report with and without them, rather than silently dropping them.
 5. SHAP values from LightGBM's built-in TreeSHAP (`pred_contrib=True`) instead of the shap package (11 Dec 2026): same algorithm as TreeExplainer, exact for trees, one dependency fewer. One-hot columns are summed back to their source column so each reason names a real flow field.
+6. The dashboard replays the validation flows, not the test file, and fits its model at startup instead of loading a saved one (12 Dec 2026). The test file is scored once, on day 9; replaying it with labels would score it early. Fitting takes about 45 seconds and removes the model file from the threat model.
 
 ## Limitations known before starting
 

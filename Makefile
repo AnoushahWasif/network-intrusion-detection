@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure dashboard
 
 install:
 	uv sync
@@ -48,3 +48,7 @@ explain:
 # Day 7 figure: mean |SHAP| with vs without TTL
 importance-figure:
 	uv run python scripts/importance_figure.py reports/shap_validation.json reports/figures/07_importance.png
+
+# Day 8: replay the validation flows as live alerts, on http://127.0.0.1:8501 (fits the model first, about a minute)
+dashboard:
+	uv run streamlit run app/dashboard.py

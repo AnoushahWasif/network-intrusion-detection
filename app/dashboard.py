@@ -12,6 +12,7 @@ import streamlit as st
 from nids import data, replay
 
 FEED_ROWS = 200
+NARROW = ["id", "proto", "service", "state", "outcome"]
 SPEEDS = {"slow (2 s)": 2.0, "normal (1 s)": 1.0, "fast (0.25 s)": 0.25}
 MODELS = {"without TTL (recommended)": False, "with TTL": True}
 
@@ -98,13 +99,17 @@ def live() -> None:
     tiles[2].metric("False alarms", f"{counts[replay.FALSE_ALARM]:,}")
     tiles[3].metric("Missed attacks", f"{counts[replay.MISSED]:,}")
 
-    feed, categories = st.columns([3, 1])
+    feed, categories = st.columns([5, 2])
     alerts = scored[scored["alert"]].iloc[::-1].head(FEED_ROWS)
     feed.subheader(f"Alerts, newest first (last {FEED_ROWS})")
     feed.dataframe(
         alerts.drop(columns="alert"),
         hide_index=True,
-        column_config={"score": st.column_config.NumberColumn(format="%.3f")},
+        column_config={
+            **{c: st.column_config.Column(width="small") for c in NARROW},
+            "score": st.column_config.NumberColumn(format="%.3f", width="small"),
+            "reasons": st.column_config.Column(width="large"),
+        },
     )
     categories.subheader("Caught so far")
     categories.dataframe(

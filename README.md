@@ -7,7 +7,7 @@ The point is to check what most intrusion-detection results skip:
 - how the rare attack classes do;
 - whether a model trained on one network still works on another.
 
-**Status:** in progress (day 7 of 9: why a flow was flagged). The official test file hasn't been scored yet; every number below is on validation.
+**Status:** in progress (day 8 of 9: replay dashboard). The official test file hasn't been scored yet; every number below is on validation.
 
 ## Results so far
 
@@ -128,6 +128,21 @@ Reason text is built from known column names and a capped copy of the flow value
 
 Caveats: SHAP says what the model used, not what caused the attack; the top-reason shares are over alerts only, so missed attacks aren't explained here.
 
+### Day 8: replay dashboard
+
+![Replay dashboard: tiles for flows replayed, alerts, false alarms and missed attacks, an alert feed with SHAP reasons, and recall per category](reports/figures/08_dashboard.png)
+
+`make dashboard` opens a local Streamlit page that replays the validation flows through the no-TTL LightGBM, a batch per tick, at the same 1%-FPR threshold as day 4. Each alert shows its score, the true category, whether it was right, and its top three SHAP reasons. The tiles count alerts, false alarms and missed attacks as the replay goes.
+
+- It replays **validation** flows, not the official test file. The test file is scored once, on day 9; showing it here with labels would be scoring it early. The model never trained on these flows.
+- Nothing is saved or loaded: the model is fitted when the page starts (about 45 seconds on this laptop), so there's no model file to swap.
+- The flows are shuffled once with a fixed seed. The training file opens with 47,911 normal flows in a row, so file order would show nothing for minutes.
+- The server binds to 127.0.0.1 with Streamlit's usage stats off. Flow text (proto, service, state, reason values) is cleaned the same way as day 7, and the page never renders raw HTML.
+
+After the first 1,200 flows in the screenshot: 733 alerts, 6 false alarms, 102 missed attacks, most of them Fuzzers (44 of 132 caught), as on day 4.
+
+Limits: a 500-flow step takes about 1.3 s on the real data, mostly SHAP for the alerts, so at the fastest speed ticks run back to back rather than every 0.25 s. The third reason is often cut off in the feed (hover to read it). It's a replay of recorded flows, not live capture.
+
 ## Planned approach
 
 1. Load the official UNSW-NB15 train and test files, checked by hash; EDA of attack categories and imbalance
@@ -136,12 +151,12 @@ Caveats: SHAP says what the model used, not what caused the attack; the top-reas
 4. Multi-class attack classification with recall per class
 5. Anomaly detection trained on normal traffic only vs supervised models, including on attack categories the supervised model never saw
 6. SHAP reasons for each alert (LightGBM's built-in TreeSHAP)
-7. A Streamlit dashboard that replays test flows as live alerts
+7. A Streamlit dashboard that replays held-out flows as live alerts
 8. A cross-dataset test on the NetFlow versions of UNSW-NB15 and CSE-CIC-IDS2018
 
 ## Stack
 
-Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit and Gitleaks.
+Python 3.12, uv, pandas, scikit-learn, LightGBM, matplotlib, Streamlit, pytest, ruff. CI: GitHub Actions with ruff, pytest, pip-audit and Gitleaks.
 
 ## Data
 
@@ -166,6 +181,7 @@ make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multic
 make anomaly      # day 6 detectors vs supervised, about 5 minutes
 make unseen       # day 6 supervised refitted without each attack category, about 6 minutes
 make explain      # day 7 SHAP importance and top reasons, about 6 minutes
+make dashboard    # day 8 replay page on http://127.0.0.1:8501
 ```
 
 ## Architecture

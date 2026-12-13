@@ -1,0 +1,83 @@
+{
+  "model": "lightgbm without TTL",
+  "validation_threshold": 0.8991407051043634,
+  "test_fpr_at_validation_threshold": 0.04664864864864865,
+  "normal_share": {
+    "train": 0.3193776697977085,
+    "test": 0.44939999028324346
+  },
+  "train_normal": {
+    "rows": 56000,
+    "dload_median": 336120.64064999996,
+    "dload_zero_share": 0.119,
+    "dur_median": 0.0386025,
+    "sbytes_median": 1470.0,
+    "proto_top": {
+      "tcp": 0.6985892857142857,
+      "udp": 0.24860714285714286,
+      "arp": 0.05105357142857143
+    },
+    "service_top": {
+      "-": 0.652,
+      "dns": 0.13380357142857144,
+      "http": 0.0955
+    },
+    "state_top": {
+      "FIN": 0.6638392857142857,
+      "CON": 0.21605357142857143,
+      "INT": 0.10205357142857142
+    }
+  },
+  "test_normal": {
+    "rows": 37000,
+    "dload_median": 7679.0217285,
+    "dload_zero_share": 0.16756756756756758,
+    "dur_median": 0.2228405,
+    "sbytes_median": 974.0,
+    "proto_top": {
+      "tcp": 0.7526486486486487,
+      "udp": 0.21883783783783783,
+      "arp": 0.026675675675675675
+    },
+    "service_top": {
+      "-": 0.7398648648648649,
+      "http": 0.10845945945945946,
+      "dns": 0.08291891891891892
+    },
+    "state_top": {
+      "FIN": 0.6532972972972974,
+      "CON": 0.17927027027027026,
+      "INT": 0.12121621621621621
+    }
+  },
+  "test_false_alarms": {
+    "rows": 1726,
+    "dload_median": 2908.3398435,
+    "dload_zero_share": 0.29606025492468135,
+    "dur_median": 0.7363919999999999,
+    "sbytes_median": 816.0,
+    "proto_top": {
+      "tcp": 0.7050984936268829,
+      "udp": 0.294901506373117
+    },
+    "service_top": {
+      "-": 0.7601390498261877,
+      "http": 0.21263035921205098,
+      "ftp": 0.013325608342989572
+    },
+    "state_top": {
+      "FIN": 0.7022016222479722,
+      "INT": 0.28968713789107764,
+      "REQ": 0.005214368482039398
+    }
+  },
+  "false_alarm_top_reasons": {
+    "dload": 0.8592120509849362,
+    "ackdat": 0.11529548088064889,
+    "ct_dst_ltm": 0.009849362688296639,
+    "ct_flw_http_mthd": 0.009269988412514484,
+    "ct_dst_sport_ltm": 0.002317497103128621
+  },
+  "diagnostic_test_picked_threshold": 0.96574696683046,
+  "diagnostic_recall_at_test_picked_threshold": 0.8598341127680226
+}

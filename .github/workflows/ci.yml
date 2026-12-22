@@ -27,7 +27,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv export --format requirements-txt --no-dev --no-emit-project > requirements.txt
-      - run: uvx pip-audit -r requirements.txt --no-deps --disable-pip
+      # No fixed releases yet; remove each ignore when its fix ships (issue #60).
+      # GHSA-fhjh-xqqj-cjf5: lightgbm crafted text model file + SHAP. We only explain boosters
+      # trained in the same run and never load a model file.
+      # GHSA-rr9w-vmjp-9cg9: pillow ImageMath crash on a crafted TIFF. Pillow is only here for
+      # matplotlib plots; no untrusted images, no ImageMath.
+      - run: >-
+          uvx pip-audit -r requirements.txt --no-deps --disable-pip
+          --ignore-vuln GHSA-fhjh-xqqj-cjf5 --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   # Code patterns: unsafe deserialising, injection, shell injection in workflows. Rule packs come
   # from the Semgrep registry; no account, and the code isn't uploaded.

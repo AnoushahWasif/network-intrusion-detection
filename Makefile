@@ -1,4 +1,4 @@
-.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure dashboard final test-false-alarms
+.PHONY: install lint format test data-pin data-check binary multiclass confusion-figure anomaly unseen explain importance-figure dashboard final test-false-alarms recalibrate
 
 install:
 	uv sync
@@ -56,6 +56,10 @@ final:
 # Day 9: where the test false alarms come from (analysis only; same model and threshold as final)
 test-false-alarms:
 	uv run python scripts/test_false_alarms.py reports/test_false_alarms.json reports/figures/09_test_dload.png
+
+# Follow-up to day 9: 1% threshold set again on n normal test flows, measured on the others
+recalibrate:
+	uv run python -m nids.recalibrate
 
 # Day 8: replay the validation flows as live alerts, on http://127.0.0.1:8501 (fits the model first, about a minute)
 dashboard:

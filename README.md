@@ -65,7 +65,7 @@ Caveats: the threshold is chosen on the same validation rows it's reported on, s
 | LightGBM, class-weighted | 0.630 | 0.607 | 0.789 |
 | Random forest (class-weighted) | 0.612 | 0.586 | 0.793 |
 | LightGBM, unweighted | 0.472 | 0.472 | 0.773 |
-| Logistic regression (class-weighted) | 0.425 | 0.421 | 0.679 |
+| Logistic regression (class-weighted) | 0.426 | 0.421 | 0.680 |
 | Majority class (Normal) | 0.048 | 0.048 | 0.319 |
 
 Recall per category for the weighted LightGBM, with TTL (95% bootstrap interval), and the share of each attack predicted Normal, which raises no alert at all:
@@ -93,7 +93,7 @@ What I take from it:
 - **TTL helps a little** (0.630 vs 0.607 for the weighted LightGBM), about as much as in day 4.
 - **Worms has 26 validation flows**, so its recall could be anywhere from about 0.54 to 0.89.
 
-Caveats: models aren't tuned and use the day 4 settings; the run takes about 2 hours on my laptop, not yet profiled (#27).
+Caveats: models aren't tuned and use the day 4 settings; the run takes about 12 minutes on my laptop. It took 113 until logistic regression was limited to one BLAS thread (#27).
 
 **Anomaly detection vs supervised** (`make anomaly`, `make unseen`). An isolation forest and an autoencoder (scikit-learn MLP, reconstruction error as the score) are fitted on normal fitting flows only, never seeing an attack, and scored like day 4: recall at 1% FPR on validation.
 
@@ -188,7 +188,7 @@ Limits: a 500-flow step takes about 1.3 s on the real data, mostly SHAP for the 
 - **The TTL columns are testbed artifacts.** With them, nearly every explanation is "sttl = 254". The no-TTL model loses little recall and is the one to use.
 - **Easy-to-shape features.** The no-TTL model leans on `dload` (how much comes back). An attacker who makes the target answer, or normal traffic that gets little back, moves it. That's exactly the test-set false alarms.
 - **Fuzzers stay hard:** under half are caught at the budget, and the multi-class model confuses them with normal traffic in both directions.
-- **Untuned models**, default settings from day 4. The multi-class comparison takes about 2 hours (#27).
+- **Untuned models**, default settings from day 4.
 - **Flow features only**, no payloads. The dashboard replays recorded flows; it doesn't capture traffic.
 
 ## Stack
@@ -214,7 +214,7 @@ uv sync
 make lint test
 make data-check   # after putting the two CSVs in data/raw/
 make binary       # day 4 comparison, about 3 minutes; writes reports/binary_validation.json
-make multiclass   # day 5 comparison, about 2 hours (#27); writes reports/multiclass_validation.json
+make multiclass   # day 5 comparison, about 12 minutes; writes reports/multiclass_validation.json
 make anomaly      # day 6 detectors vs supervised, about 5 minutes
 make unseen       # day 6 supervised refitted without each attack category, about 6 minutes
 make explain      # day 7 SHAP importance and top reasons, about 6 minutes

@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from conftest import flows
+from sklearn.dummy import DummyClassifier
+from threadpoolctl import threadpool_info
 
 from nids.data import CATEGORY, LABEL, NORMAL, TTL
 from nids.features import LeakageError, Splits, columns, split_validation
@@ -86,6 +88,27 @@ def test_compare_refuses_leaky_splits():
     df = categorised(100)
     with pytest.raises(LeakageError):
         compare(Splits(df, df.iloc[:20]))
+
+
+def threads(api):
+    return [pool["num_threads"] for pool in threadpool_info() if pool["user_api"] == api]
+
+
+def test_fits_use_one_blas_thread_and_leave_the_tree_models_threads_alone():
+    seen = []
+
+    class Recorder(DummyClassifier):
+        def fit(self, X, y):
+            seen.append((threads("blas"), threads("openmp")))
+            return super().fit(X, y)
+
+    before = threads("blas"), threads("openmp")
+    compare(split_validation(categorised()), models_for=lambda t: {"recorder": Recorder()})
+    assert len(seen) == 2
+    for blas, openmp in seen:
+        assert blas and set(blas) == {1}
+        assert openmp == before[1]
+    assert (threads("blas"), threads("openmp")) == before
 
 
 def test_run_writes_strict_json_with_null_for_empty_classes(tmp_path):

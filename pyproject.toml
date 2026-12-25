@@ -13,6 +13,7 @@ dependencies = [
     "numpy>=2.5.5",
     "lightgbm>=4.7",
     "streamlit>=1.68",
+    "threadpoolctl>=3.8.0",
 ]
 
 [dependency-groups]

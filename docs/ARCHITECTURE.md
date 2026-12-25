@@ -55,6 +55,7 @@ Download: the official UNSW files sit on a SharePoint link that can't be pinned 
 | Models | `src/nids/models.py` | Baselines, supervised and anomaly models; nothing is saved, models are refitted from the pinned data |
 | Evaluate | `src/nids/evaluate.py` | Thresholds at a fixed FPR on validation, per-class recall, bootstrap intervals |
 | Final | `src/nids/final.py` | The one scoring of the official test file (decision 7) |
+| Recalibrate | `src/nids/recalibrate.py` | Follow-up: resets the threshold on n normal test flows, measures on the others (decision 8) |
 | Explain | `src/nids/explain.py` | SHAP summaries and per-alert top reasons |
 | Replay | `src/nids/replay.py` | Fits the detector, replays flows in batches, scores them with reasons, keeps running counts |
 | Dashboard | `app/dashboard.py` (Streamlit) | Shows the replay at a set speed, alerts with reasons; read-only, bound to 127.0.0.1 |
@@ -97,6 +98,7 @@ flowchart LR
 5. SHAP values from LightGBM's built-in TreeSHAP (`pred_contrib=True`) instead of the shap package (11 Dec 2026): same algorithm as TreeExplainer, exact for trees, one dependency fewer. One-hot columns are summed back to their source column so each reason names a real flow field.
 6. The dashboard replays the validation flows, not the test file, and fits its model at startup instead of loading a saved one (12 Dec 2026). The test file is scored once, on day 9; replaying it with labels would score it early. Fitting takes about 45 seconds and removes the model file from the threat model. After the one scoring of the test file (decision 7), the test file was added as a second choice with the same model and threshold.
 7. The official test file is scored by `nids.final`, once, and the run refuses if its report exists (13 Dec 2026). Models are fitted on the fitting rows and the threshold comes from validation, so nothing is chosen on test. Numbers are also given without the test rows that repeat train.
+8. The recalibration study uses test labels after the one scoring, so it's reported as a follow-up with its own file (25 Dec 2026). Only the threshold changes, never the model, and no flow is on both the sampling and the measuring side. `reports/test_results.json` stays as it was.
 
 ## Limitations known before starting
 

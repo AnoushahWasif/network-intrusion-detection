@@ -35,6 +35,33 @@ What I take from it:
 
 This is the official split of one dataset from one testbed. A different network would most likely move normal traffic further, which is what the cross-dataset test (#54) was meant to measure.
 
+### Follow-up: setting the threshold again on the new traffic
+
+`make recalibrate` tries what someone deploying this could do: keep the model, collect some flows believed to be normal on the new network, and set the 1% threshold on those. The test file is halved with copies of a flow on one side; samples come from one half and the rates are measured on the other. No-TTL LightGBM, median and 5-95% range over 200 draws (10 splits for the first row):
+
+| Normal flows collected | False-alarm rate | Recall |
+|---|---|---|
+| None (validation threshold) | 4.7% (4.6-4.9) | 0.911 (0.908-0.915) |
+| 100 | 1.6% (0.3-4.7) | 0.875 (0.833-0.910) |
+| 300 | 1.3% (0.5-2.3) | 0.868 (0.847-0.888) |
+| 1,000 | 1.0% (0.6-1.6) | 0.860 (0.848-0.875) |
+| 3,000 | 1.0% (0.8-1.4) | 0.860 (0.853-0.870) |
+| 10,000 | 1.0% (0.8-1.2) | 0.860 (0.855-0.866) |
+
+The same with 3,000 flows, when some of them are attacks nobody noticed:
+
+| Attacks in the sample | False-alarm rate | Recall |
+|---|---|---|
+| 0.5% (15 flows) | 0.6% | 0.847 (0.837-0.857) |
+| 1% (30 flows) | 0.2% | 0.819 (0.776-0.837) |
+| 5% (150 flows) | 0.0% | 0.197 (0.148-0.247) |
+
+- **About 1,000 normal flows bring the budget back**, at the cost of 5 points of recall. With 100, one draw in three still gives over 2% false alarms.
+- **A dirty sample fails quietly.** With 5% attacks in it the false alarms disappear, which looks like success, while four in five attacks are missed. Someone already inside the network while the sample is collected would cause exactly that.
+- **This is the best case.** Samples are drawn at random from the same traffic they're measured on. A real one comes from one stretch of time, and traffic keeps changing.
+
+This came after the one scoring of the test file, so it's a follow-up, not a replacement for the table at the top.
+
 ## Validation results (days 4 to 8)
 
 **The data** (`make data-check`): 175,341 training and 82,332 test flows, 9 attack categories from Generic (40,000 in train) down to Worms (130). 38.6% of training rows repeat another row, and 8,472 share their features with a row of a different category. 4,247 test rows also appear in train.
@@ -183,7 +210,7 @@ Limits: a 500-flow step takes about 1.3 s on the real data, mostly SHAP for the 
 
 ## Limitations
 
-- **One lab dataset.** UNSW-NB15 was generated in one testbed, with attacks from one tool. Even its own official test file moved the false-alarm rate from 1% to about 5%. Don't expect these numbers on a real network, and don't use this as a production NIDS.
+- **One lab dataset.** UNSW-NB15 was generated in one testbed, with attacks from one tool. Even its own official test file moved the false-alarm rate from 1% to about 5%, until the threshold was set again on that traffic. Don't expect these numbers on a real network, and don't use this as a production NIDS.
 - **No cross-dataset result** (#54), so how far the model travels is untested beyond the drift above.
 - **The TTL columns are testbed artifacts.** With them, nearly every explanation is "sttl = 254". The no-TTL model loses little recall and is the one to use.
 - **Easy-to-shape features.** The no-TTL model leans on `dload` (how much comes back). An attacker who makes the target answer, or normal traffic that gets little back, moves it. That's exactly the test-set false alarms.
@@ -220,6 +247,7 @@ make unseen       # day 6 supervised refitted without each attack category, abou
 make explain      # day 7 SHAP importance and top reasons, about 6 minutes
 make final        # day 9 one scoring of the test file, about 7 minutes; refuses a second run
 make test-false-alarms  # day 9 where the test false alarms come from
+make recalibrate  # follow-up: threshold set again on n normal test flows, about 11 minutes on a busy laptop
 make dashboard    # day 8 replay page on http://127.0.0.1:8501
 ```
 

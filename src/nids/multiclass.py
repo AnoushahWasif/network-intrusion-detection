@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+from threadpoolctl import threadpool_limits
 
 from nids.data import CATEGORIES, CATEGORY, NORMAL, ROOT, load
 from nids.evaluate import class_metrics
@@ -39,7 +40,10 @@ def compare(splits: Splits, models_for=all_models, seed: int = 0) -> list[dict]:
         check_no_leakage(splits, with_ttl)
         fit, valid = splits.fit[columns(with_ttl)], splits.valid[columns(with_ttl)]
         for name, model in models_for(with_ttl).items():
-            model.fit(fit, splits.fit[CATEGORY])
+            # Logistic regression was 6.6x slower with BLAS on all 12 cores (#27). The tree models
+            # thread through OpenMP and joblib, which this leaves alone.
+            with threadpool_limits(1, user_api="blas"):
+                model.fit(fit, splits.fit[CATEGORY])
             predicted = model.predict(valid)
             metrics = class_metrics(splits.valid[CATEGORY], predicted, CLASSES, NORMAL, seed=seed)
             rows.append({"model": name, "with_ttl": with_ttl, **metrics})
